@@ -15,7 +15,8 @@ export function AnalyticsPage() {
   const [active, setActive] = useState<(typeof PANELS)[number]>(PANELS[0]);
   // Grafana `/d/<uid>` çağrısında slug'ı otomatik tamamlar; biz hardcode etmeyelim
   // (provisioning slug'ı dashboard title'ından türettiği için her zaman uid !== slug).
-  const embedUrl = `${env.grafanaUrl}/d/${active.uid}?orgId=1&kiosk=tv&theme=dark`;
+  const embedUrl =
+    `${env.grafanaUrl}/d/${active.uid}?orgId=1&kiosk=tv&theme=dark&from=now-14d&to=now`;
 
   return (
     <div className="space-y-6">

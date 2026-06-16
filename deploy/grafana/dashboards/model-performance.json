@@ -4,9 +4,9 @@
   "tags": ["bitirme", "model"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "refresh": "30s",
-  "time": { "from": "now-6h", "to": "now" },
+  "time": { "from": "now-14d", "to": "now" },
   "templating": {
     "list": [
       {
@@ -37,7 +37,7 @@
       "targets": [
         {
           "format": "time_series",
-          "rawSql": "WITH full_runs AS (SELECT run_id FROM forecast_jobs GROUP BY run_id HAVING COUNT(*) >= 0.5 * (SELECT COUNT(DISTINCT sku) FROM sales_panel)), per AS (SELECT fr.completed_at AS t, p.sku, SUM(ABS(p.y - p.yhat)) / NULLIF(SUM(p.y), 0) AS wmape FROM sku_run_predictions p JOIN forecast_runs fr USING (run_id) WHERE p.run_id IN (SELECT run_id FROM full_runs) AND p.sku ~ '${sku:regex}' AND p.y IS NOT NULL AND $__timeFilter(fr.completed_at) GROUP BY fr.completed_at, p.sku) SELECT t AS time, PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY wmape) AS \"median\", PERCENTILE_CONT(0.1) WITHIN GROUP (ORDER BY wmape) AS \"p10\", PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY wmape) AS \"p90\" FROM per GROUP BY t ORDER BY t",
+          "rawSql": "WITH successful_runs AS (SELECT fr.run_id, fr.completed_at FROM forecast_runs fr JOIN sku_run_predictions p ON p.run_id = fr.run_id WHERE fr.completed_at IS NOT NULL GROUP BY fr.run_id, fr.completed_at HAVING COUNT(DISTINCT p.sku) >= 0.5 * (SELECT COUNT(DISTINCT sku) FROM sales_panel)), per AS (SELECT sr.completed_at AS t, p.sku, SUM(ABS(p.y - p.yhat)) / NULLIF(SUM(p.y), 0) AS wmape FROM successful_runs sr JOIN sku_run_predictions p ON p.run_id = sr.run_id WHERE p.sku ~ '${sku:regex}' AND p.y IS NOT NULL AND $__timeFilter(sr.completed_at) GROUP BY sr.completed_at, p.sku) SELECT t AS time, PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY wmape) AS \"median\", PERCENTILE_CONT(0.1) WITHIN GROUP (ORDER BY wmape) AS \"p10\", PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY wmape) AS \"p90\" FROM per GROUP BY t ORDER BY t",
           "refId": "A"
         }
       ],
@@ -72,7 +72,7 @@
       "targets": [
         {
           "format": "table",
-          "rawSql": "WITH full_run AS (SELECT fr.run_id FROM forecast_runs fr JOIN (SELECT run_id, COUNT(*) n FROM forecast_jobs GROUP BY run_id) j USING (run_id) WHERE fr.status='completed' AND j.n >= 0.5 * (SELECT COUNT(DISTINCT sku) FROM sales_panel) ORDER BY fr.completed_at DESC LIMIT 1) SELECT p.sku, SUM(ABS(p.y - p.yhat)) AS hata_adet, SUM(p.y) AS satis, SUM(p.yhat - p.y) AS net_sapma, SUM(ABS(p.y - p.yhat)) / NULLIF(SUM(p.y), 0) AS wmape FROM sku_run_predictions p WHERE p.run_id = (SELECT run_id FROM full_run) AND p.y IS NOT NULL GROUP BY p.sku ORDER BY hata_adet DESC NULLS LAST LIMIT 25",
+          "rawSql": "WITH full_run AS (SELECT fr.run_id FROM forecast_runs fr JOIN sku_run_predictions p ON p.run_id = fr.run_id WHERE fr.completed_at IS NOT NULL GROUP BY fr.run_id, fr.completed_at HAVING COUNT(DISTINCT p.sku) >= 0.5 * (SELECT COUNT(DISTINCT sku) FROM sales_panel) ORDER BY fr.completed_at DESC LIMIT 1) SELECT p.sku, SUM(ABS(p.y - p.yhat)) AS hata_adet, SUM(p.y) AS satis, SUM(p.yhat - p.y) AS net_sapma, SUM(ABS(p.y - p.yhat)) / NULLIF(SUM(p.y), 0) AS wmape FROM sku_run_predictions p WHERE p.run_id = (SELECT run_id FROM full_run) AND p.y IS NOT NULL GROUP BY p.sku ORDER BY hata_adet DESC NULLS LAST LIMIT 25",
           "refId": "A"
         }
       ],
@@ -101,7 +101,7 @@
       "targets": [
         {
           "format": "table",
-          "rawSql": "WITH full_run AS (SELECT fr.run_id FROM forecast_runs fr JOIN (SELECT run_id, COUNT(*) n FROM forecast_jobs GROUP BY run_id) j USING (run_id) WHERE fr.status='completed' AND j.n >= 0.5 * (SELECT COUNT(DISTINCT sku) FROM sales_panel) ORDER BY fr.completed_at DESC LIMIT 1), per AS (SELECT p.sku, SUM(ABS(p.y - p.yhat)) / NULLIF(SUM(p.y), 0) AS wmape FROM sku_run_predictions p WHERE p.run_id IN (SELECT run_id FROM full_run) AND p.y IS NOT NULL GROUP BY p.sku) SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY wmape) AS median_wmape FROM per",
+          "rawSql": "WITH full_run AS (SELECT fr.run_id FROM forecast_runs fr JOIN sku_run_predictions p ON p.run_id = fr.run_id WHERE fr.completed_at IS NOT NULL GROUP BY fr.run_id, fr.completed_at HAVING COUNT(DISTINCT p.sku) >= 0.5 * (SELECT COUNT(DISTINCT sku) FROM sales_panel) ORDER BY fr.completed_at DESC LIMIT 1), per AS (SELECT p.sku, SUM(ABS(p.y - p.yhat)) / NULLIF(SUM(p.y), 0) AS wmape FROM sku_run_predictions p WHERE p.run_id IN (SELECT run_id FROM full_run) AND p.y IS NOT NULL GROUP BY p.sku) SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY wmape) AS median_wmape FROM per",
           "refId": "A"
         }
       ],
@@ -129,7 +129,7 @@
       "targets": [
         {
           "format": "table",
-          "rawSql": "WITH full_run AS (SELECT fr.run_id FROM forecast_runs fr JOIN (SELECT run_id, COUNT(*) n FROM forecast_jobs GROUP BY run_id) j USING (run_id) WHERE fr.status='completed' AND j.n >= 0.5 * (SELECT COUNT(DISTINCT sku) FROM sales_panel) ORDER BY fr.completed_at DESC LIMIT 1) SELECT (winning_exog || ' · ' || winning_y_variant::text) AS model, COUNT(*) AS n FROM sku_runs WHERE run_id = (SELECT run_id FROM full_run) AND winning_exog IS NOT NULL GROUP BY 1 ORDER BY n DESC",
+          "rawSql": "WITH full_run AS (SELECT fr.run_id FROM forecast_runs fr JOIN sku_runs sr ON sr.run_id = fr.run_id WHERE fr.completed_at IS NOT NULL GROUP BY fr.run_id, fr.completed_at HAVING COUNT(DISTINCT sr.sku) >= 0.5 * (SELECT COUNT(DISTINCT sku) FROM sales_panel) ORDER BY fr.completed_at DESC LIMIT 1) SELECT (winning_exog || ' · ' || winning_y_variant::text) AS model, COUNT(*) AS n FROM sku_runs WHERE run_id = (SELECT run_id FROM full_run) AND winning_exog IS NOT NULL GROUP BY 1 ORDER BY n DESC",
           "refId": "A"
         }
       ],
